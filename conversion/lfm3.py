@@ -98,6 +98,16 @@ class LFM3Model(TextModel):
 
         self.gguf_writer.add_shortconv_l_cache(self.hparams["conv_L_cache"])
 
+        dense_meta_path = self.dir_model / "ngram_mmap" / "dense_meta.pt"
+        if dense_meta_path.exists():
+            ngram_cfgs = torch.load(dense_meta_path, map_location="cpu", weights_only=True).get("configs", [])
+            if ngram_cfgs:
+                self.gguf_writer.add_array("lfm3.ngram.inject_layers", [int(c["inject_layer"]) for c in ngram_cfgs])
+                self.gguf_writer.add_array("lfm3.ngram.embed_dims",    [int(c["embed_dim"])    for c in ngram_cfgs])
+                self.gguf_writer.add_array("lfm3.ngram.base_buckets",  [int(c["base_bucket"])  for c in ngram_cfgs])
+                self.gguf_writer.add_array("lfm3.ngram.layer_indices", [int(c["layer_index"])  for c in ngram_cfgs])
+                self.gguf_writer.add_array("lfm3.ngram.seeds",         [int(c["seed"])         for c in ngram_cfgs])
+
     def generate_extra_tensors(self) -> Iterable[tuple[str, Tensor]]:
         # Partial RoPE is represented by masking trailing frequency pairs.
         # rope_parameters is keyed by layer type; only full_attention layers use partial RoPE.
@@ -111,7 +121,37 @@ class LFM3Model(TextModel):
         rope_freqs = torch.tensor(values, dtype=torch.float32)
         yield (self.format_tensor_name(gguf.MODEL_TENSOR.ROPE_FREQS), rope_freqs)
 
+        ngram_dir = self.dir_model / "ngram_mmap"
+        dense_meta_path = ngram_dir / "dense_meta.pt"
+        if dense_meta_path.exists():
+            logger.info("gguf: loading Voltron conditional N-gram memory from ngram_mmap/")
+            meta_blob = torch.load(dense_meta_path, map_location="cpu", weights_only=True)
+            for idx, (cfg, dense_sd) in enumerate(zip(meta_blob["configs"], meta_blob["dense_state_dicts"])):
+                il = int(cfg["inject_layer"])
+                emb_sd = torch.load(ngram_dir / f"layer_{idx}_embed.pt", map_location="cpu", weights_only=True, mmap=True)
+                yield (f"blk.{il}.ngram.table.weight", emb_sd["table.weight"])
+                yield (f"blk.{il}.ngram.key_proj.weight", dense_sd["key_proj.weight"])
+                yield (f"blk.{il}.ngram.value_proj.weight", dense_sd["value_proj.weight"])
+                yield (f"blk.{il}.ngram.norm_key.weight", dense_sd["norm_key.weight"].to(torch.float32))
+                yield (f"blk.{il}.ngram.norm_query.weight", dense_sd["norm_query.weight"].to(torch.float32))
+                # Expand dilated depthwise conv (kernel_size=4, dilation=2) to dense kernel_size=7
+                w_conv = dense_sd["conv.weight"].squeeze(1).to(torch.float32)
+                conv_k = int(cfg.get("conv_kernel", 4))
+                conv_d = int(cfg.get("conv_dilation", 2))
+                l_cache = (conv_k - 1) * conv_d + 1
+                w_exp = torch.zeros((w_conv.shape[0], l_cache), dtype=torch.float32)
+                for k in range(conv_k):
+                    w_exp[:, k * conv_d] = w_conv[:, k]
+                yield (f"blk.{il}.ngram.conv.weight", w_exp)
+                yield (f"blk.{il}.ngram.domain_norm.weight", dense_sd["domain_norm.weight"].to(torch.float32))
+                yield (f"blk.{il}.ngram.domain_gate.weight", dense_sd["domain_gate.weight"].to(torch.float32))
+                yield (f"blk.{il}.ngram.domain_gate.bias", dense_sd["domain_gate.bias"].to(torch.float32))
+
     def modify_tensors(self, data_torch: Tensor, name: str, bid: int | None) -> Iterable[tuple[str, Tensor]]:
+        if ".ngram." in name:
+            yield (name, data_torch)
+            return
+
         # conv op requires 2d tensor
         if "conv.conv" in name:
             data_torch = data_torch.squeeze(1)

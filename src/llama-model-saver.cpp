@@ -500,6 +500,24 @@ void llama_model_saver::add_kv_from_model() {
 
     add_kv(LLM_KV_SHORTCONV_L_CACHE,                 hparams.n_shortconv_l_cache);
 
+    if (hparams.has_ngram_any()) {
+        std::vector<int32_t> inject_layers, embed_dims, base_buckets, layer_indices, seeds;
+        for (uint32_t il = 0; il < hparams.n_layer(); ++il) {
+            if (hparams.has_ngram(il)) {
+                inject_layers.push_back((int32_t) il);
+                embed_dims.push_back(hparams.ngram_embed_dim[il]);
+                base_buckets.push_back(hparams.ngram_base_bucket[il]);
+                layer_indices.push_back(hparams.ngram_layer_index[il]);
+                seeds.push_back(hparams.ngram_seed[il]);
+            }
+        }
+        add_kv(LLM_KV_NGRAM_INJECT_LAYERS, inject_layers);
+        add_kv(LLM_KV_NGRAM_EMBED_DIMS,    embed_dims);
+        add_kv(LLM_KV_NGRAM_BASE_BUCKETS,  base_buckets);
+        add_kv(LLM_KV_NGRAM_LAYER_INDICES, layer_indices);
+        add_kv(LLM_KV_NGRAM_SEEDS,         seeds);
+    }
+
     const bool xielu_per_layer = model->arch == LLM_ARCH_APERTUS;
     add_kv(LLM_KV_XIELU_ALPHA_N,                     hparams.xielu_alpha_n, xielu_per_layer);
     add_kv(LLM_KV_XIELU_ALPHA_P,                     hparams.xielu_alpha_p, xielu_per_layer);

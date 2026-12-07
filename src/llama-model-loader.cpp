@@ -1498,8 +1498,22 @@ struct ggml_tensor * llama_model_loader::create_tensor(
     }
 
     if (flags & TENSOR_READ_LAZY) {
-        // the decision must not depend on the load mode, or the memory-fit pass (no_alloc, no mmap)
-        is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()));
+        bool has_override = false;
+        if (tensor_buft_overrides) {
+            const std::string tensor_name = tn.str();
+            for (const auto * overrides = tensor_buft_overrides; overrides->pattern != nullptr; ++overrides) {
+                const bool targets_device = overrides->buft != ggml_backend_cpu_buffer_type();
+                const bool targets_ngram  = std::strstr(overrides->pattern, "ngram") != nullptr;
+                if ((targets_device || targets_ngram) && std::regex_search(tensor_name, std::regex(overrides->pattern))) {
+                    has_override = true;
+                    break;
+                }
+            }
+        }
+        if (!has_override) {
+            // the decision must not depend on the load mode, or the memory-fit pass (no_alloc, no mmap)
+            is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()));
+        }
     }
 
     ggml_tensor t_meta = *cur;

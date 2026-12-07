@@ -353,6 +353,10 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
     // do not quantize Mamba/Kimi's small conv1d weights
     quantize &= name.find("ssm_conv1d") == std::string::npos;
     quantize &= name.find("shortconv.conv.weight") == std::string::npos;
+    if (arch == LLM_ARCH_LFM3) {
+        quantize &= name.find("ngram.conv.weight") == std::string::npos;
+        quantize &= name.find("ngram.domain_gate.weight") == std::string::npos;
+    }
 
     // do not quantize LFM3-VL's depthwise conv kernels, CONV_2D_DW takes F32 kernels
     quantize &= name.find("conv2d_spatial.weight") == std::string::npos;

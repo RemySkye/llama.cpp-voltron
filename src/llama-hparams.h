@@ -109,6 +109,25 @@ struct llama_hparams {
     uint32_t n_shortconv_l_cache  = 0;
     uint32_t n_sconv_channels     = 0;
 
+    // Voltron conditional N-gram memory (optional, per-layer)
+    std::array<int32_t,  LLAMA_MAX_LAYERS> ngram_embed_dim    = {};
+    std::array<int32_t,  LLAMA_MAX_LAYERS> ngram_base_bucket  = {};
+    std::array<int32_t,  LLAMA_MAX_LAYERS> ngram_layer_index  = {};
+    std::array<int32_t,  LLAMA_MAX_LAYERS> ngram_seed         = {};
+
+    bool has_ngram(uint32_t il) const {
+        return il < LLAMA_MAX_LAYERS && ngram_embed_dim[il] > 0;
+    }
+
+    bool has_ngram_any() const {
+        for (uint32_t il = 0; il < n_layer(); ++il) {
+            if (has_ngram(il)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     std::array<uint32_t, LLAMA_MAX_LAYERS> n_head_arr;
     std::array<uint32_t, LLAMA_MAX_LAYERS> n_head_kv_arr;
     std::array<uint32_t, LLAMA_MAX_LAYERS> n_ff_arr;

@@ -227,6 +227,18 @@ struct llama_layer_shortconv {
     struct ggml_tensor * out_proj = nullptr;
 };
 
+struct llama_layer_ngram {
+    struct ggml_tensor * table         = nullptr;
+    struct ggml_tensor * key_proj      = nullptr;
+    struct ggml_tensor * value_proj    = nullptr;
+    struct ggml_tensor * norm_key      = nullptr;
+    struct ggml_tensor * norm_query    = nullptr;
+    struct ggml_tensor * conv          = nullptr;
+    struct ggml_tensor * domain_norm   = nullptr;
+    struct ggml_tensor * domain_gate   = nullptr;
+    struct ggml_tensor * domain_gate_b = nullptr;
+};
+
 struct llama_layer_zaya1 {
     struct ggml_tensor * cca_conv_grp   = nullptr;
     struct ggml_tensor * cca_conv_grp_b = nullptr;
@@ -683,6 +695,8 @@ struct llama_layer {
     struct llama_layer_convnext convnext;
 
     struct llama_layer_shortconv shortconv;
+
+    struct llama_layer_ngram ngram;
 
     struct llama_layer_zaya1 zaya1;
 

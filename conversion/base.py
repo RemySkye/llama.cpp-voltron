@@ -1234,7 +1234,7 @@ class ModelBase:
 
     def _tensor_requires_f32(self, new_name: str, bid: int | None, n_dims: int) -> bool:
         # Conditions should closely match those in llama_model_quantize_internal in llama.cpp.
-        return n_dims <= 1 or new_name.endswith("_norm.weight") or (
+        return n_dims <= 1 or new_name.endswith("_norm.weight") or ".ngram.conv." in new_name or ".ngram.domain_gate." in new_name or (
             any(
                 self.match_model_tensor_name(new_name, key, bid)
                 for key in (
