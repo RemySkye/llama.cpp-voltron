@@ -1,3 +1,17 @@
+> ## Voltron-1.2 Mini Fork (`llama.cpp-voltron`)
+>
+> This fork of `llama.cpp` adds native support for **Voltron-1.2 Mini**'s **Domain-Gated Multi-Order Conditional N-gram Memory (Engram)** module on top of `LFM3` (`Lfm3ForCausalLM`), including lazy SSD streaming (`--lazy-mode on`), CPU RAM offloading (`-ot ".*ngram\.table\.weight=CPU"`), and separate Engram loading via `--ple`.
+>
+> - **GGUF Models:** [RemySkye/voltron-1.2-mini-GGUF](https://huggingface.co/RemySkye/voltron-1.2-mini-GGUF)
+> - **Base Model:** [Akahsizrr/voltron-1.2-mini](https://huggingface.co/Akahsizrr/voltron-1.2-mini)
+> - **Patch Size:** 12 files modified, **+482 insertions / -6 lines** (strictly additive — zero existing code removed; standard `LFM3` and all other architectures are unaffected):
+>   - `src/models/lfm3.cpp` (+325) — Voltron N-gram memory graph, splitmix64 hashing, dilated conv1d, lazy table reads
+>   - `conversion/lfm3.py` (+40), `conversion/base.py` (+1) — GGUF conversion for `ngram_mmap` weights & metadata
+>   - `src/llama-arch.h` (+14), `src/llama-arch.cpp` (+22) — `LLM_KV_NGRAM_*` and `LLM_TENSOR_NGRAM_*` definitions
+>   - `src/llama-hparams.h` (+19), `src/llama-model.h` (+14), `src/llama-model.cpp` (+7) — N-gram hparams & layer structs
+>   - `src/llama-model-loader.cpp` (+16), `src/llama-model-saver.cpp` (+18) — `-ot` override compatibility & GGUF metadata export
+>   - `src/llama-kv-cache.cpp` (+3), `src/llama-quant.cpp` (+4) — token history tracking & F32 preservation for `ngram.conv` / `ngram.domain_gate`
+
 # llama.cpp
 
 ![llama.cpp](https://raw.githubusercontent.com/ggml-org/llama-brand/refs/heads/master/logo/svg/cover/llama-cpp/cover-llama-cpp-dark.svg)
