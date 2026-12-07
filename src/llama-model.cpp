@@ -3583,7 +3583,7 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params, 
                             return !hparams.is_recr(il);
                         };
                         filter_recr = [&](uint32_t il) {
-                            return hparams.is_recr(il) || hparams.has_ngram(il);
+                            return hparams.is_recr(il) || (hparams.has_ngram(il) && layers[il].ngram.table != nullptr);
                         };
                     }
 

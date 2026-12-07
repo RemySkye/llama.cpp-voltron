@@ -310,7 +310,7 @@ void llama_model_lfm3::load_arch_tensors(llama_model_loader &) {
             voltron_ngram_meta meta;
             meta.init(n_vocab, hparams.ngram_base_bucket[i], hparams.ngram_layer_index[i], hparams.ngram_seed[i]);
 
-            layer.ngram.table         = create_tensor(tn(LLM_TENSOR_NGRAM_TABLE,       "weight", i), {head_dim, meta.total_rows}, TENSOR_READ_LAZY);
+            layer.ngram.table         = create_tensor(tn(LLM_TENSOR_NGRAM_TABLE,       "weight", i), {head_dim, meta.total_rows}, TENSOR_READ_LAZY | TENSOR_NOT_REQUIRED);
             layer.ngram.key_proj      = create_tensor(tn(LLM_TENSOR_NGRAM_KEY_PROJ,    "weight", i), {embed_dim, n_embd}, 0);
             layer.ngram.value_proj    = create_tensor(tn(LLM_TENSOR_NGRAM_VALUE_PROJ,  "weight", i), {embed_dim, n_embd}, 0);
             layer.ngram.norm_key      = create_tensor(tn(LLM_TENSOR_NGRAM_NORM_KEY,    "weight", i), {n_embd}, 0);
@@ -387,7 +387,7 @@ llama_model_lfm3::graph<decision>::graph(const llm_graph_params & params) :
     std::unique_ptr<llm_graph_input_voltron_ngram> inp_ngram;
     std::vector<ggml_tensor *> ngram_ids(n_layer, nullptr);
     for (int il = 0; il < n_layer; ++il) {
-        if (hparams.has_ngram(il)) {
+        if (hparams.has_ngram(il) && model.layers[il].ngram.table != nullptr) {
             if (!inp_ngram) {
                 inp_ngram = std::make_unique<llm_graph_input_voltron_ngram>();
                 inp_ngram->mctx       = (!decision && mctx)
@@ -439,7 +439,7 @@ llama_model_lfm3::graph<decision>::graph(const llm_graph_params & params) :
             cb(cur, "model.layers.{}.post_operator_norm", il);
         }
 
-        if (il == n_layer - 1 && inp_out_ids && !hparams.has_ngram(il)) {
+        if (il == n_layer - 1 && inp_out_ids && !(hparams.has_ngram(il) && model.layers[il].ngram.table != nullptr)) {
             cur      = ggml_get_rows(ctx0, cur, inp_out_ids);
             prev_cur = ggml_get_rows(ctx0, prev_cur, inp_out_ids);
         }
@@ -458,7 +458,7 @@ llama_model_lfm3::graph<decision>::graph(const llm_graph_params & params) :
 
         cur = ggml_add(ctx0, ffn_out, cur);
 
-        if (hparams.has_ngram(il)) {
+        if (hparams.has_ngram(il) && model.layers[il].ngram.table != nullptr) {
             const auto & ng = model.layers[il].ngram;
             const int64_t embed_dim = hparams.ngram_embed_dim[il];
 
